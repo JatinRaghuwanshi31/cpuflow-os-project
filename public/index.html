@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CPUFlow – OS Process Scheduling Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #070b14;
+            --card: rgba(17, 25, 40, 0.85);
+            --card-border: rgba(148, 163, 184, 0.14);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-2: #818cf8;
+            --success: #10b981;
+            --danger: #f43f5e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }
+        body {
+            background:
+                radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12), transparent 35%),
+                radial-gradient(circle at 85% 10%, rgba(129, 140, 248, 0.12), transparent 35%),
+                var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 48px;
+        }
+        .navbar {
+            border-bottom: 1px solid var(--card-border);
+            background: rgba(7, 11, 20, 0.75);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+        .nav-inner {
+            max-width: 1120px;
+            margin: auto;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .logo {
+            width: 38px; height: 38px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            display: grid; place-items: center; font-weight: 800; color: #070b14; font-size: 1.05rem;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+        }
+        .brand h1 { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
+        .brand span { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+        .badge {
+            font-size: 0.75rem; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+            background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.25);
+        }
+        .container { max-width: 1120px; margin: 28px auto 0; padding: 0 24px; }
+        .hero { margin-bottom: 24px; }
+        .hero h2 {
+            font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em;
+            background: linear-gradient(90deg, #fff, #93c5fd); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .hero p { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(14px);
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 22px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+        }
+        .controls-top {
+            display: flex; flex-wrap: wrap; gap: 14px; align-items: end; justify-content: space-between;
+            margin-bottom: 18px;
+        }
+        .control-group { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+        label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+        select, input {
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: var(--text); padding: 9px 12px; border-radius: 9px; font-size: 0.92rem;
+            outline: none; transition: 0.2s;
+        }
+        select:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15); }
+        button {
+            padding: 9px 16px; border: none; border-radius: 9px; cursor: pointer;
+            font-weight: 600; font-size: 0.88rem; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px;
+        }
+        button:active { transform: scale(0.97); }
+        .btn-primary {
+            background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff;
+            box-shadow: 0 6px 18px rgba(14, 165, 233, 0.35);
+        }
+        .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn-secondary { background: rgba(51, 65, 85, 0.7); color: var(--text); border: 1px solid var(--card-border); }
+        .btn-secondary:hover { background: rgba(71, 85, 105, 0.9); }
+        .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--card-border); font-size: 0.8rem; padding: 6px 12px; }
+        .btn-ghost:hover { color: var(--text); border-color: rgba(148, 163, 184, 0.4); }
+        .btn-danger { background: rgba(244, 63, 94, 0.15); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.3); padding: 6px 10px; font-size: 0.78rem; }
+        .btn-danger:hover { background: var(--danger); color: #fff; }
+
+        .preset-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+        .preset-bar span { font-size: 0.78rem; color: var(--muted); margin-right: 4px; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+        th, td { padding: 11px 10px; text-align: center; border-bottom: 1px solid var(--card-border); }
+        th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+        tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+
+        .gantt-wrap { display: flex; overflow-x: auto; padding: 14px 0 6px; gap: 5px; }
+        .gantt-block {
+            min-width: 58px; border-radius: 10px; padding: 14px 10px 10px; text-align: center;
+            font-weight: 700; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 12px rgba(0,0,0,0.25);
+            transition: transform 0.15s;
+        }
+        .gantt-block:hover { transform: translateY(-2px); }
+        .gantt-time { display: flex; justify-content: space-between; font-size: 0.72rem; color: rgba(255,255,255,0.85); margin-top: 8px; font-weight: 500; }
+
+        .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 16px; }
+        .metric-box {
+            background: rgba(15, 23, 42, 0.75); padding: 16px 18px; border-radius: 12px;
+            border: 1px solid var(--card-border);
+        }
+        .metric-box span { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+        .metric-box strong { display: block; font-size: 1.55rem; margin-top: 4px; color: var(--accent); font-weight: 800; }
+        .metric-box.green strong { color: var(--success); }
+
+        .algo-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+        .algo-header h3 { font-size: 1.25rem; color: var(--accent); font-weight: 700; }
+        .winner-badge {
+            background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);
+            font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+        }
+
+        .bar-row { margin: 12px 0; }
+        .bar-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; font-weight: 600; }
+        .bar-track { height: 12px; background: rgba(15, 23, 42, 0.9); border-radius: 999px; overflow: hidden; border: 1px solid var(--card-border); }
+        .bar-fill { height: 100%; border-radius: 999px; transition: width 0.6s ease; }
+
+        .hidden { display: none; }
+        .footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 32px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-inner">
+            <div class="brand">
+                <div class="logo">CF</div>
+                <div>
+                    <h1>CPUFlow</h1>
+                    <span>OS Process Scheduling Simulator</span>
+                </div>
+            </div>
+            <span class="badge">FCFS • SJF • Priority • Round Robin</span>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="hero">
+            <h2>Visualize How Your Operating System Schedules Tasks</h2>
+            <p>Configure processes, simulate scheduling algorithms in real time via our Node.js API, and compare CPU efficiency visually.</p>
+        </div>
+
+        <div class="card">
+            <div class="controls-top">
+                <div class="control-group">
+                    <div>
+                        <label>Scheduling Algorithm</label>
+                        <select id="algorithm" onchange="toggleQuantum()">
+                            <option value="FCFS">FCFS (First-Come, First-Served)</option>
+                            <option value="SJF">SJF (Shortest Job First)</option>
+                            <option value="PRIORITY">Priority Scheduling</option>
+                            <option value="RR">Round Robin</option>
+                            <option value="ALL">Compare All Algorithms</option>
+                        </select>
+                    </div>
+                    <div id="quantumWrap" class="hidden">
+                        <label>Time Quantum</label>
+                        <input type="number" id="quantum" value="2" min="1" style="width:96px;">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <button class="btn-secondary" onclick="addRow()">+ Add Process</button>
+                    <button class="btn-primary" onclick="simulate()">▶ Run Simulation</button>
+                </div>
+            </div>
+
+            <div class="preset-bar">
+                <span>Quick Presets:</span>
+                <button class="btn-ghost" onclick="loadPreset('classic')">Classic Textbook</button>
+                <button class="btn-ghost" onclick="loadPreset('heavy')">Heavy Mixed Burst</button>
+                <button class="btn-ghost" onclick="clearRows()">Clear All</button>
+                <button class="btn-ghost" onclick="window.print()" style="margin-left:auto;">Print Report</button>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Process ID</th>
+                            <th>Arrival Time (AT)</th>
+                            <th>Burst Time (BT)</th>
+                            <th>Priority (1 = Highest)</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="processBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="output" class="hidden"></div>
+        <div class="footer">CPUFlow • Built with Node.js, Express &amp; Vanilla JS for Operating Systems Project</div>
+    </div>
+
+<script>
+    const palette = [
+        'linear-gradient(135deg, #0ea5e9, #2563eb)',
+        'linear-gradient(135deg, #8b5cf6, #6d28d9)',
+        'linear-gradient(135deg, #10b981, #059669)',
+        'linear-gradient(135deg, #f59e0b, #d97706)',
+        'linear-gradient(135deg, #ec4899, #db2777)',
+        'linear-gradient(135deg, #14b8a6, #0d9488)',
+        'linear-gradient(135deg, #f97316, #ea580c)'
+    ];
+    let count = 0;
+
+    function addRow(at = 0, bt = 4, pr = 1, customId = null) {
+        count++;
+        const id = customId || `P${count}`;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><input type="text" class="pid" value="${id}" style="width:76px;text-align:center;font-weight:600;"></td>
+            <td><input type="number" class="at" value="${at}" min="0" style="width:86px;text-align:center;"></td>
+            <td><input type="number" class="bt" value="${bt}" min="1" style="width:86px;text-align:center;"></td>
+            <td><input type="number" class="pr" value="${pr}" min="1" style="width:86px;text-align:center;"></td>
+            <td><button class="btn-danger" onclick="this.closest('tr').remove()">Remove</button></td>
+        `;
+        document.getElementById('processBody').appendChild(tr);
+    }
+
+    function clearRows() {
+        document.getElementById('processBody').innerHTML = '';
+        count = 0;
+    }
+
+    function loadPreset(type) {
+        clearRows();
+        if (type === 'classic') {
+            addRow(0, 5, 2, 'P1');
+            addRow(1, 3, 1, 'P2');
+            addRow(2, 8, 4, 'P3');
+            addRow(3, 6, 3, 'P4');
+        } else {
+            addRow(0, 10, 3, 'P1');
+            addRow(2, 2, 1, 'P2');
+            addRow(4, 1, 2, 'P3');
+            addRow(5, 7, 4, 'P4');
+            addRow(6, 4, 2, 'P5');
+        }
+    }
+
+    function toggleQuantum() {
+        const algo = document.getElementById('algorithm').value;
+        document.getElementById('quantumWrap').classList.toggle('hidden', algo !== 'RR' && algo !== 'ALL');
+    }
+
+    function getGradient(id) {
+        if (id === 'IDLE') return 'linear-gradient(135deg, #475569, #334155)';
+        const num = parseInt(id.replace(/\D/g, ''), 10) || 0;
+        return palette[num % palette.length];
+    }
+
+    async function simulate() {
+        const rows = [...document.querySelectorAll('#processBody tr')];
+        if (rows.length === 0) return alert('Please add at least one process!');
+
+        const processes = rows.map(r => ({
+            id: r.querySelector('.pid').value.trim(),
+            at: Number(r.querySelector('.at').value),
+            bt: Number(r.querySelector('.bt').value),
+            priority: Number(r.querySelector('.pr').value)
+        }));
+
+        const algorithm = document.getElementById('algorithm').value;
+        const quantum = Number(document.getElementById('quantum').value);
+
+        const res = await fetch('/api/simulate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ algorithm, quantum, processes })
+        });
+        const data = await res.json();
+
+        const out = document.getElementById('output');
+        out.classList.remove('hidden');
+
+        if (data.comparison) {
+            const bestWT = Math.min(...data.comparison.map(c => c.avgWT));
+            const maxWT = Math.max(...data.comparison.map(c => c.avgWT), 1);
+
+            out.innerHTML = `<div class="card">
+                <div class="algo-header">
+                    <h3>Algorithm Efficiency Comparison</h3>
+                    <span class="winner-badge">Lowest Avg WT: ${bestWT}</span>
+                </div>
+                <p style="font-size:0.85rem;color:var(--muted);margin-bottom:14px;">Visual comparison of Average Waiting Time (shorter bar = better performance)</p>
+                ${data.comparison.map(c => {
+                    const pct = Math.max(8, Math.round((c.avgWT / maxWT) * 100));
+                    const isBest = c.avgWT === bestWT;
+                    return `<div class="bar-row">
+                        <div class="bar-label">
+                            <span>${c.algorithm} ${isBest ? '<span style="color:#34d399;font-size:0.75rem;">(Best)</span>' : ''}</span>
+                            <span>Avg WT: <strong>${c.avgWT}</strong> &nbsp;|&nbsp; Avg TAT: <strong>${c.avgTAT}</strong></span>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width:${pct}%;background:${isBest ? 'linear-gradient(90deg,#10b981,#34d399)' : 'linear-gradient(90deg,#0ea5e9,#818cf8)'};"></div>
+                        </div>
+                    </div>`;
+                }).join('')}
+            </div>` + data.comparison.map(c => renderSingle(c, c.avgWT === bestWT)).join('');
+        } else {
+            out.innerHTML = renderSingle(data, false);
+        }
+
+        out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderSingle(data, isWinner) {
+        return `
+        <div class="card">
+            <div class="algo-header">
+                <h3>${data.algorithm}</h3>
+                ${isWinner ? '<span class="winner-badge">★ Best Performing</span>' : ''}
+            </div>
+            <p style="font-size:0.82rem;color:var(--muted);">Gantt Chart Execution Timeline</p>
+            <div class="gantt-wrap">
+                ${data.gantt.map(g => `
+                    <div class="gantt-block" style="background:${getGradient(g.id)};flex:${Math.max(1, g.end - g.start)};">
+                        ${g.id}
+                        <div class="gantt-time"><span>${g.start}</span><span>${g.end}</span></div>
+                    </div>
+                `).join('')}
+            </div>
+
+            <div class="metrics">
+                <div class="metric-box"><span>Average Waiting Time</span><strong>${data.avgWT}</strong></div>
+                <div class="metric-box"><span>Average Turnaround Time</span><strong>${data.avgTAT}</strong></div>
+                <div class="metric-box green"><span>Total Execution Span</span><strong>${data.gantt[data.gantt.length - 1]?.end || 0}</strong></div>
+            </div>
+
+            <div class="table-wrap" style="margin-top:16px;">
+                <table>
+                    <thead>
+                        <tr><th>PID</th><th>AT</th><th>BT</th><th>Priority</th><th>Completion (CT)</th><th>Turnaround (TAT)</th><th>Waiting (WT)</th></tr>
+                    </thead>
+                    <tbody>
+                        ${data.results.map(p => `
+                            <tr>
+                                <td><strong>${p.id}</strong></td>
+                                <td>${p.at}</td>
+                                <td>${p.bt}</td>
+                                <td>${p.priority}</td>
+                                <td>${p.ct}</td>
+                                <td>${p.tat}</td>
+                                <td>${p.wt}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    }
+
+    loadPreset('classic');
+</script>
+</body>
+</html>
